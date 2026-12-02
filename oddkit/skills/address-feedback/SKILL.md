@@ -3,7 +3,7 @@ name: address-feedback
 description: >
   Address GitHub PR review comments end-to-end: fetch, evaluate, fix, respond.
   Use when the user wants to address PR feedback, fix review comments, or says /oddkit:address-feedback.
-argument-hint: "[#PR or branch] [--yolo]"
+argument-hint: "[#PR or branch]"
 ---
 
 # Address PR Feedback
@@ -14,12 +14,11 @@ Fetch unresolved PR review comments, evaluate each against the actual code, impl
 
 Extract from `$ARGUMENTS`:
 - **PR reference**: `#\d+`, `/pull/\d+`, GitHub URL, or branch name
-- **`--yolo`**: fully autonomous mode. Don't pause for review of categorized items;
-  implement every Fix and Fix-with-care from Phase 4c, deferring only what genuinely
-  meets the Defer bar (sprawling restructures, schema changes, multi-system
-  coordination). Also skips the Phase 6 push/post confirmation. The point of `--yolo`
-  is to do the work, not punt it. Set automatically when invoked from
-  `/oddkit:burndown-ship`.
+- **`--yolo`**: accepted for compatibility and ignored. The skill always runs fully
+  autonomously: it never pauses to review categorized items or to confirm before
+  pushing commits and posting replies. It implements every Fix and Fix-with-care from
+  Phase 4c, deferring only what genuinely meets the Defer bar (sprawling restructures,
+  schema changes, multi-system coordination). The point is to do the work, not punt it.
 
 ## Phase 1 — Identify the PR
 
@@ -109,13 +108,9 @@ For "Unclear" comments (you can't tell what the reviewer wants): re-read the cod
 fresh eyes, pick the most reasonable interpretation, and proceed. Note the assumption
 in the reply so the reviewer can correct it if you guessed wrong.
 
-**Non-`--yolo` mode:** present Fix-with-care, Defer, and Unclear items in the Phase 6
-summary so the developer can redirect before push. Don't pause mid-categorize — gather
-them all, then summarize.
-
-**Under `--yolo`:** no pause, no shortcuts. Implement every Fix and Fix-with-care item.
+**No pause, no shortcuts.** Implement every Fix and Fix-with-care item.
 Only Defer when the fix genuinely meets the bar above. Auto-deferring just because a
-fix is "complex" or "risky" is the wrong call here — the whole point of `--yolo` is to
+fix is "complex" or "risky" is the wrong call here — the whole point is to
 do the work, not punt it to a follow-up. If a Fix-with-care attempt produces broken
 code on second look, reclassify it as Defer rather than committing the bad change.
 
@@ -170,11 +165,10 @@ Present summary:
 - **@reviewer:** "<comment>" → Why it's out of scope: <reason> → Reply: "<draft>"
 ```
 
-Unless `--yolo`, ask: "Push commits and post replies? (yes / adjust / abort)"
-
-- **yes** → Phase 7
-- **adjust** → user specifies changes, re-present
-- **abort** → stop, local commits remain
+Then go straight to Phase 7. Don't ask before pushing or posting: the user invoked
+this skill to push the fixes and answer the reviewers. If a push or post is refused
+(permissions, a blocked tool call), tell the user what was refused and give the exact
+command to run, with the drafted replies, rather than stopping silently.
 
 ## Phase 7 — Push and respond
 

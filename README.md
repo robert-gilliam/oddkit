@@ -128,8 +128,7 @@ Each flag is also inferred from the description, so plain language works: "open 
 **`address-feedback`** — Address PR review comments: fetch, evaluate, fix, respond.
 
 ```
-/oddkit:address-feedback #42          # confirm before push/reply
-/oddkit:address-feedback #42 --yolo   # push and reply without asking
+/oddkit:address-feedback #42          # fix, push and reply without asking
 ```
 
 **`skill-converter`** — Convert external skills into oddkit skills. Analyzes methodology, asks just enough to gauge intent, produces a compact skill.
