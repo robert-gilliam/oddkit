@@ -128,10 +128,10 @@ gh pr diff <n> --name-only                   # file list
 gh pr view <n> --json body,additions,deletions,changedFiles,headRefOid
 ```
 
-(`number` and `title` are already in hand from Phase 1 — don't re-fetch them.)
+(`number`, `title`, and `url` are already in hand from Phase 1 — don't re-fetch them.)
 
 Store per PR:
-- `pr.number`, `pr.title` (from Phase 1), `pr.body` (may be empty)
+- `pr.number`, `pr.title`, `pr.url` (all from Phase 1), `pr.body` (may be empty)
 - `pr.diff_file` (absolute path to `$STATE_DIR/diff-<n>.txt`)
 - `pr.files` (list of paths)
 - `pr.additions`, `pr.deletions`, `pr.changed_files`
@@ -187,6 +187,55 @@ include a sentence: "Diff exceeds 3000 lines — run `/oddkit:review #{n}` for a
 read of the full change."
 
 ## Phase 4 — Spawn one triage agent per PR in parallel
+
+### Per-PR state (both paths)
+
+Write per-PR state to `$STATE_DIR/<n>.json`:
+
+```json
+{
+  "pr_number": 14,
+  "title": "Auth refactor",
+  "url": "https://github.com/owner/repo/pull/14",
+  "head_sha": "abc123...",
+  "scope": "M",
+  "intent": "⚠️",
+  "smell": "clean",
+  "scope_note": "...",
+  "intent_note": "...",
+  "smell_note": "...",
+  "concerns": ["..."],
+  "oversized": false,
+  "parse_error": false,
+  "vetted_at": "<iso utc>"
+}
+```
+
+Atomic write (`mv tmp final`) — interrupted runs shouldn't leave half-written JSON.
+
+Three fields never come from the agent — fill them in yourself from what Phase 3
+already holds: `url`, `head_sha`, and `vetted_at` (ISO UTC; workflow scripts can't
+read the clock).
+
+### Workflow path (preferred)
+
+If the Workflow tool is in your tool list, use it instead of hand-dispatching agents —
+the script pins `model: sonnet`, runs every PR concurrently, and returns schema-validated
+verdicts, so none of that depends on you remembering it. Invoke:
+
+- `scriptPath`: `${CLAUDE_SKILL_DIR}/scripts/triage.workflow.js`
+- `args`: `{ "prs": [...] }` — one entry per cohort PR with the fields from Phase 3:
+  `number`, `title`, `author`, `base_ref`, `additions`, `deletions`, `changed_files`,
+  `body`, `files`, `diff_file` (the truncated file for oversized PRs), `oversized`,
+  and `issue_body_file` when one exists.
+
+The result is one verdict object per PR (`scope`, `intent`, `smell`, the three notes,
+`concerns`, `parse_error`). `intent` comes back as `✓`/`⚠️`/`✗` — the script grades in
+ASCII internally and renders the symbols on return, so state files and downstream
+routing are unchanged. Write each to `$STATE_DIR/<n>.json` in the shape above, adding
+the three caller-stamped fields. Then skip the rest of this phase and go to Phase 5.
+
+### Manual path (Workflow tool unavailable)
 
 For every PR in the cohort, dispatch the Agent tool with `model: sonnet` and the prompt
 below. Send all calls in one message so they run concurrently.
@@ -286,28 +335,8 @@ When each agent returns, parse the structured block. If parsing fails for any PR
 agent went off-script), record `parse_error: true` for that PR — the report calls it out
 and it won't get a comment posted.
 
-Write per-PR state to `$STATE_DIR/<n>.json`:
-
-```json
-{
-  "pr_number": 14,
-  "title": "Auth refactor",
-  "url": "https://github.com/owner/repo/pull/14",
-  "head_sha": "abc123...",
-  "scope": "M",
-  "intent": "⚠️",
-  "smell": "clean",
-  "scope_note": "...",
-  "intent_note": "...",
-  "smell_note": "...",
-  "concerns": ["..."],
-  "oversized": false,
-  "parse_error": false,
-  "vetted_at": "<iso utc>"
-}
-```
-
-Atomic write (`mv tmp final`) — interrupted runs shouldn't leave half-written JSON.
+Write state in the shape given at the top of this phase, including the three
+caller-stamped fields.
 
 ## Phase 5 — Build the report
 
@@ -460,6 +489,8 @@ No worktree cleanup needed — this skill creates none.
 - **No worktrees, no codebase reads.** Triage agents work from the diff file only. The whole
   point is to be cheap. If you find yourself wanting to grep the codebase, you're doing
   review work, not vet work — escalate to `/oddkit:review`.
+- **Prefer the workflow path.** The script makes the next two bullets structural
+  instead of instructions to remember; they only bind on the manual path.
 - **One agent per PR, all in one Agent-tool message.** Sequential dispatch loses the
   whole parallelism win.
 - **`model: sonnet` on every Agent call.** Don't let it default to opus.
